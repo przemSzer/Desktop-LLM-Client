@@ -561,6 +561,144 @@ function prepareMermaidSource(source) {
     return quoted.replace(/<\/?(?:b|strong|i|em|u)>/gi, '');
 }
 
+function fixGanttMilestones(host) {
+    // Mermaid draws a milestone as a square and turns it into a diamond with
+    // CSS rotate(), using a transform-origin in diagram coordinates. JavaFX
+    // WebKit reads that origin from the square's own box, so the diamond
+    // slides off its date. An SVG transform around the square's center stays put.
+    var rects = host.querySelectorAll('rect.milestone');
+    for (var i = 0; i < rects.length; i++) {
+        var rect = rects[i];
+        var x = parseFloat(rect.getAttribute('x'));
+        var y = parseFloat(rect.getAttribute('y'));
+        var w = parseFloat(rect.getAttribute('width'));
+        var h = parseFloat(rect.getAttribute('height'));
+        if (!isFinite(x) || !isFinite(y) || !isFinite(w) || !isFinite(h)) {
+            continue;
+        }
+        var cx = x + w / 2;
+        var cy = y + h / 2;
+        rect.removeAttribute('transform-origin');
+        rect.style.transform = 'none';
+        rect.setAttribute('transform',
+            'translate(' + cx + ',' + cy + ') rotate(45) scale(0.8) translate(' + (-cx) + ',' + (-cy) + ')');
+    }
+}
+
+function isGanttSource(source) {
+    return /(^|\n)\s*gantt\b/.test(source);
+}
+
+function messageContentWidth(anchor) {
+    // The temporary div Mermaid measures is narrower than the chat column in
+    // JavaFX WebKit, and a message's clientWidth can be the same short value
+    // while the message is still being inserted. Size the gantt from the
+    // viewport, minus the page and bubble padding, so it matches the column.
+    var width = document.documentElement.clientWidth || 0;
+    var messages = document.getElementById('messages');
+    if (messages && messages.clientWidth > width) {
+        width = messages.clientWidth;
+    }
+    var bodyStyle = window.getComputedStyle(document.body);
+    var pad = (parseFloat(bodyStyle.paddingLeft) || 0) + (parseFloat(bodyStyle.paddingRight) || 0);
+    var message = anchor.closest ? anchor.closest('.message') : document.querySelector('.message');
+    if (message) {
+        var messageStyle = window.getComputedStyle(message);
+        pad += (parseFloat(messageStyle.paddingLeft) || 0) + (parseFloat(messageStyle.paddingRight) || 0);
+    }
+    width -= pad;
+    return width > 200 ? Math.floor(width) : 960;
+}
+
+function fillGanttSlot(host) {
+    var svg = host.querySelector('svg');
+    if (!svg || !svg.querySelector('g.grid')) {
+        return;
+    }
+    // Mermaid writes an inline max-width in pixels. That beats the stylesheet
+    // and leaves the chart narrower than the diagram under it.
+    svg.style.setProperty('width', '100%', 'important');
+    svg.style.setProperty('max-width', '100%', 'important');
+    svg.setAttribute('width', '100%');
+    svg.removeAttribute('height');
+}
+
+function applyGanttWidth(anchor, source) {
+    if (!isGanttSource(source) || typeof mermaid === 'undefined') {
+        return;
+    }
+    var config = mermaidConfig();
+    config.gantt = { useWidth: messageContentWidth(anchor) };
+    mermaid.initialize(config);
+    mermaidReady = true;
+}
+
+function tickLabelSpan(text) {
+    var box;
+    try {
+        box = text.getBBox();
+    } catch (e) {
+        return null;
+    }
+    if (!box || !box.width) {
+        return null;
+    }
+    var transform = (text.parentNode && text.parentNode.getAttribute('transform')) || '';
+    var match = /translate\(\s*(-?[\d.]+)/.exec(transform);
+    var center = match ? parseFloat(match[1]) : 0;
+    var half = box.width / 2;
+    return { left: center - half, right: center + half };
+}
+
+function fixGanttAxisLabels(host) {
+    if (!host.isConnected) {
+        return;
+    }
+    var grids = host.querySelectorAll('g.grid');
+    for (var g = 0; g < grids.length; g++) {
+        var labels = grids[g].querySelectorAll('.tick text');
+        var placed = [];
+        var measurable = true;
+        for (var i = 0; i < labels.length; i++) {
+            var span = tickLabelSpan(labels[i]);
+            if (!span) {
+                measurable = false;
+                break;
+            }
+            var gap = 8;
+            if (i === labels.length - 1) {
+                while (placed.length && span.left < placed[placed.length - 1].right + gap) {
+                    placed.pop().text.setAttribute('display', 'none');
+                }
+                placed.push(span);
+                continue;
+            }
+            if (placed.length && span.left < placed[placed.length - 1].right + gap) {
+                labels[i].setAttribute('display', 'none');
+                continue;
+            }
+            placed.push(span);
+            placed[placed.length - 1].text = labels[i];
+        }
+        if (!measurable) {
+            for (var j = 0; j < labels.length; j++) {
+                labels[j].removeAttribute('display');
+            }
+        }
+    }
+}
+
+function finishMermaidHost(host) {
+    fixGanttMilestones(host);
+    fillGanttSlot(host);
+    // getBBox is only reliable once the SVG is in the document.
+    setTimeout(function() {
+        if (host.isConnected) {
+            fixGanttAxisLabels(host);
+        }
+    }, 0);
+}
+
 function renderMermaidBlock(code) {
     var pre = code.parentElement;
     if (!pre || pre.dataset.mermaidPending === '1') {
@@ -571,6 +709,7 @@ function renderMermaidBlock(code) {
         return;
     }
     var diagram = prepareMermaidSource(source);
+    applyGanttWidth(pre, diagram);
     var id = 'mermaid-svg-' + (++mermaidSeq);
     pre.dataset.mermaidPending = '1';
     mermaid.render(id, diagram).then(function(result) {
@@ -583,6 +722,7 @@ function renderMermaidBlock(code) {
         host._mermaidSource = diagram;
         host.innerHTML = result.svg;
         pre.replaceWith(host);
+        finishMermaidHost(host);
         removeMermaidTemp(id);
     }).catch(function() {
         if (pre.isConnected) {
@@ -598,6 +738,7 @@ function rerenderMermaidHost(host) {
         return;
     }
     var diagram = prepareMermaidSource(source);
+    applyGanttWidth(host, diagram);
     var id = 'mermaid-svg-' + (++mermaidSeq);
     mermaid.render(id, diagram).then(function(result) {
         if (!host.isConnected) {
@@ -605,6 +746,7 @@ function rerenderMermaidHost(host) {
             return;
         }
         host.innerHTML = result.svg;
+        finishMermaidHost(host);
         removeMermaidTemp(id);
     }).catch(function() {
         removeMermaidTemp(id);
