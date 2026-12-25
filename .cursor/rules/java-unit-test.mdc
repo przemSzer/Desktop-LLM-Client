@@ -1,0 +1,128 @@
+---
+description: Java unit test conventions (JUnit 5, Mockito BDD, AssertJ, one test class per production class)
+globs: "**/*Test.java,**/*Tests.java,**/src/test/java/**/*.java"
+alwaysApply: false
+---
+
+# Java unit tests
+
+## Stack
+
+- JUnit 5 (`@Test`, `@BeforeEach`, `@AfterEach`, `@ExtendWith`)
+- Mockito with `@ExtendWith(MockitoExtension.class)`
+- AssertJ: `assertThat(...)`
+
+## Tests should be easy to understand and read
+
+- use private methods helpers to make tests more readable
+- place their definitions at the bottom, after all test methods
+
+## AssertJ formatting
+
+Apply the following formatting for AssertJ assertions:
+
+```java
+assertThat(actual)
+    .isEqualTo(expected)
+    .isNotNull();
+
+assertThat(actual)
+    .isNotEqualTo(expected)
+    .isNotEmpty()
+    .isNotBlank()
+    .isNotEmpty()
+
+```
+etc.
+
+## Mockito: BDD style
+
+Use `given` / `then`, not `when` / `verify`.
+
+```java
+// Prefer BDD style with formatting as shown below
+given(collaborator.method(arg))
+    .willReturn(value);
+willThrow(new RuntimeException("x"))
+    .given(collaborator).method(any());
+
+then(collaborator)
+    .should()
+    .method(arg);
+then(collaborator)
+    .should(never())
+    .method(any());
+then(collaborator)
+    .should(times(2))
+    .method(any());
+
+// Avoid
+when(collaborator.method(arg)).thenReturn(value);
+verify(collaborator).method(arg);
+```
+
+Capture arguments with `@Captor` and `ArgumentCaptor`, not manual `ArgumentCaptor.forClass` in the test body unless needed.
+
+```java
+@Captor
+private ArgumentCaptor<ToolExecutionResultMessage> resultCaptor;
+
+then(listener).should().onToolCallFinished(resultCaptor.capture());
+assertThat(resultCaptor.getValue().text()).isEqualTo("ok");
+```
+
+## One test class per production class
+
+- Put tests for a production class in a matching test class: `ReadFileTool` → `ReadFileToolTest`
+- Keep the same package as the class under test
+- Do not collect tests for several production classes into one suite class
+- A facade or catalog class gets its own test class for its own behaviour only
+
+```java
+// Prefer
+class ReadFileToolTest { /* tests for ReadFileTool */ }
+class WriteFileToolTest { /* tests for WriteFileTool */ }
+
+// Avoid
+class FileSystemToolsTest {
+    // tests for ReadFileTool, WriteFileTool, EditFileTool, ...
+}
+```
+
+## Naming and structure
+
+- Method names: `should_…_when_…` / `should_…` (behavior-focused, snake_case)
+- Example: `should_return_tool_not_found_error_when_tool_not_found`
+- Use words in the method name so the scenario is readable without opening the test body
+- Arrange → act → assert; keep one behavior per test
+- When editing an existing test class, match that class’s naming style (camelCase vs snake_case) unless you are renaming the whole class
+- Close `AutoCloseable` subjects in `@AfterEach` when the class under test owns resources
+
+### How to show readable names (JUnit 5)
+
+**Preferred for new tests:** put the description in the **test method name** (snake_case). JUnit and Surefire use it in the IDE and reports — **`@DisplayName` is not required**.
+
+```java
+@Test
+void should_return_tool_not_found_error_when_tool_not_found() {
+    // ...
+}
+```
+
+## Prefer stubs for simple types
+
+Use real records / simple stubs when enough; mock collaborators that have behavior or side effects.
+
+```java
+// Fine: real value objects
+var request = ToolExecutionRequest.builder().id("tool-1").name("run_command").arguments("{}").build();
+
+// Mock: collaborators
+@Mock IToolProvider toolProvider;
+```
+
+## Coverage habits
+
+- Cover happy path and important branches (errors, empty results, cancel, interrupt)
+- Prefer asserting observable outcomes (return values, listener callbacks) over implementation details
+- For async / blocking code, use latches with timeouts; always release blockers in `finally` so teardown cannot hang

@@ -63,7 +63,8 @@ public class StreamingChatModelsProvider {
             .builder()
             .baseUrl(connection.baseUrl())
             .modelName(modelInfo.modelInfo().id())
-            .timeout(Duration.ofMinutes(5));
+            .returnThinking(true)
+            .timeout(Duration.ofMinutes(15));
         var apiKey = connection.apiKeyOrNull();
         if (apiKey != null) {
             builder.apiKey(apiKey);
@@ -75,17 +76,18 @@ public class StreamingChatModelsProvider {
         var ollamaConnection = (OllamaConnection) modelInfo.connection();
         var httpClientBuilder = HttpClientBuilderLoader.loadHttpClientBuilder()
             .readTimeout(Duration.ofSeconds(20))
-            .connectTimeout(Duration.ofMinutes(5));
+            .connectTimeout(Duration.ofMinutes(20));
         return OllamaStreamingChatModel
             .builder()
             .baseUrl(ollamaConnection.baseUrl())
             .logRequests(true)
             .logResponses(true)
+            .truncate(false)
             .modelName(modelInfo.modelInfo().name())
-            //.think(true)
+            .think(true)
             .returnThinking(true)
             .httpClientBuilder(httpClientBuilder)
-            .timeout(Duration.ofMinutes(5))
+            .timeout(Duration.ofMinutes(20))
             .build();
     }
 

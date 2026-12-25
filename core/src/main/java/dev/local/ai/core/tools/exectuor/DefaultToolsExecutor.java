@@ -21,14 +21,13 @@ public class DefaultToolsExecutor implements IToolExecutor, AutoCloseable, ICanc
     public DefaultToolsExecutor(IToolProvider toolProvider, IToolExecutionGate toolExecutionGate) {
         this.toolProvider = toolProvider;
         this.toolExecutionGate = toolExecutionGate;
-        var toolsThreadFactory = createToolsThreadFactory();
-        this.executor = Executors.newThreadPerTaskExecutor(toolsThreadFactory);
+        this.executor = Executors.newThreadPerTaskExecutor(createToolsThreadFactory());
     }
 
     private ThreadFactory createToolsThreadFactory() {
         return Thread.ofVirtual()
                 .name("tools-", 0)
-                .uncaughtExceptionHandler((th, ex) -> logger.error("Uncaught exception in during tool call", ex))
+                .uncaughtExceptionHandler((th, ex) -> logger.error("Uncaught exception during tool call", ex))
                 .factory();
     }
 
@@ -49,7 +48,8 @@ public class DefaultToolsExecutor implements IToolExecutor, AutoCloseable, ICanc
                 notifyToolCallFinished(listener, toolNotFound);
             }
         }
-        waitForToolCallsBeingFinished(completionService,
+        waitForToolCallsBeingFinished(
+                completionService,
                 results,
                 toolExecutionRequests.size(),
                 listener
@@ -194,5 +194,6 @@ public class DefaultToolsExecutor implements IToolExecutor, AutoCloseable, ICanc
         if (toolExecutionGate instanceof ICancellable cancellable){
             cancellable.cancel();
         }
+
     }
 }

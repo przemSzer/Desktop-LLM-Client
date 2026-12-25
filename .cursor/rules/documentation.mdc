@@ -1,0 +1,46 @@
+---
+description: Write project documentation as AsciiDoc with PlantUML diagrams
+alwaysApply: true
+---
+
+# Documentation
+
+Write documentation as AsciiDoc (`.adoc`). Put it under `docs/`.
+
+## Structure
+
+- One topic per file. Title with `=`, sections with `==` and `===`.
+- Enable a table of contents: `:toc:` and `:toc-title: Contents`.
+- Open with a short lead paragraph, then sections.
+- Use backticks for type, method, and class names. Use `*emphasis*` for a term that matters in the sentence.
+- Prefer prose and diagrams over long code dumps. Quote only the lines needed to explain the point.
+
+```asciidoc
+= Feature name
+:toc:
+:toc-title: Contents
+
+One or two sentences on what this document explains.
+
+== How it is wired
+
+`ChatSessionFactory` installs the gate when a conversation is opened.
+```
+
+## Diagrams
+
+Draw structure and flows with PlantUML inside an AsciiDoc source block. Use a sequence diagram for a runtime flow and a component or class diagram for wiring.
+
+```asciidoc
+[plantuml]
+----
+@startuml
+participant "StreamingChat" as SC
+participant "DefaultToolsExecutor" as EX
+
+SC -> EX : execute(requests)
+@enduml
+----
+```
+
+Do not use Mermaid, images exported from another tool, or a separate `.puml` file unless the user asks for one.
