@@ -192,7 +192,7 @@ class AbstractFsToolTest {
 
     @FunctionalInterface
     private interface DoRun {
-        String run(JsonNode args) throws Exception;
+        String run(JsonNode args) throws IOException;
     }
 
     private static final class StubFsTool extends AbstractFsTool {
@@ -205,7 +205,7 @@ class AbstractFsToolTest {
         }
 
         @Override
-        String doRun(JsonNode args) throws Exception {
+        String doRun(JsonNode args) throws IOException {
             return action.run(args);
         }
     }

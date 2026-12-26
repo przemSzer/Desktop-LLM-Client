@@ -59,6 +59,28 @@ class ToolSettingsWriterTest {
                 .containsExactly("downloadWebPage", "executeLocalCommand");
         assertThat(loaded.enabledToolIds())
                 .containsExactly("downloadWebPage");
+        assertThat(loaded.allowedRootsByTool())
+                .isEmpty();
+    }
+
+    @Test
+    void should_round_trip_allowed_roots_by_tool() {
+        Path file = tempDir.resolve("conv-2").resolve("tool-settings.json");
+        ToolSettings original = new ToolSettings(
+                List.of(),
+                List.of("writeFile", "editFile"),
+                java.util.Map.of(
+                        "writeFile", List.of("C:\\notes", "D:\\brain"),
+                        "editFile", List.of("C:\\notes")
+                )
+        );
+
+        writer.write(file, original);
+        ToolSettings loaded = reader.read(file);
+
+        assertThat(loaded.allowedRootsByTool())
+                .containsEntry("writeFile", List.of("C:\\notes", "D:\\brain"))
+                .containsEntry("editFile", List.of("C:\\notes"));
     }
 
     @Test

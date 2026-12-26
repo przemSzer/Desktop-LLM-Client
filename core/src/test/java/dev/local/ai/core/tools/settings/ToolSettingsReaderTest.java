@@ -81,6 +81,29 @@ class ToolSettingsReaderTest {
 
         assertThat(settings.enabledToolIds())
                 .containsExactly("downloadWebPage", "tavily-search");
+        assertThat(settings.allowedRootsByTool())
+                .isEmpty();
+    }
+
+    @Test
+    void should_return_allowed_roots_by_tool_from_file() throws Exception {
+        Path file = tempDir.resolve("tool-settings.json");
+        Files.writeString(file, """
+                {
+                  "alwaysAllowedTools": [],
+                  "enabledToolIds": ["writeFile"],
+                  "allowedRootsByTool": {
+                    "writeFile": ["C:/workspace", "D:/second-brain"],
+                    "editFile": ["C:/workspace"]
+                  }
+                }
+                """);
+
+        ToolSettings settings = reader.read(file);
+
+        assertThat(settings.allowedRootsByTool())
+                .containsEntry("writeFile", java.util.List.of("C:/workspace", "D:/second-brain"))
+                .containsEntry("editFile", java.util.List.of("C:/workspace"));
     }
 
     @Test

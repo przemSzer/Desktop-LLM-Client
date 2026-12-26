@@ -8,6 +8,20 @@ You need JDK 26. From the repo root:
 ./mvnw clean test
 ```
 
+Mutation testing for `core` (PIT). On a feature branch, mutate only classes changed versus `main`:
+
+```powershell
+.\pitest-changed.ps1
+```
+
+To score the filesystem tests:
+
+```powershell
+.\mvnw.cmd -pl core "-DtargetClasses=dev.local.ai.core.tools.fs.*" "-DtargetTests=dev.local.ai.core.tools.fs.*Test" test-compile org.pitest:pitest-maven:mutationCoverage
+```
+
+The HTML report is written to `core/target/pit-reports/index.html`.
+
 Run the UI:
 
 ```bash
