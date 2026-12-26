@@ -46,7 +46,7 @@ public final class ReadFileTool extends AbstractFsTool {
     }
 
     @Override
-    String doRun(JsonNode args) throws Exception {
+    String doRun(JsonNode args) throws IOException {
         Path path = FsPaths.requireAbsolutePath(FsArguments.requiredText(args, "path"));
         if (!Files.exists(path)) {
             throw new FsToolException("File does not exist: " + path);
